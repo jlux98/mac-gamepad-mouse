@@ -96,14 +96,15 @@ The pre-built app in **`dist/`** is built the same way as a local Release but us
 
 Apple maps both families to the same **extended gamepad** layout: **A** is the south face button (A on Xbox, Cross on PlayStation), **B** east, **X** west, **Y** north.
 
-| Input        | Action              |
-|-------------|---------------------|
-| Left stick  | Move pointer        |
-| L3 (stick click) | Show/hide floating **virtual keyboard** |
-| Right stick | Scroll (X / Y)      |
-| A           | Left click          |
-| B           | Right click         |
-| X           | Middle click        |
+| Input            | Action                     |
+| ---------------- | -------------------------- |
+| Left stick       | Move pointer               |
+| Right stick      | Scroll (vertical inverted) |
+| L3 (stick click) | Left click                 |
+| R3 (stick click) | Right click                |
+| A                | Left click                 |
+| B                | Right click                |
+| X                | Middle click               |
 
 Adjust **Pointer sensitivity**, **Scroll speed**, and **Stick deadzone** on the Control tab.
 
@@ -111,7 +112,7 @@ Adjust **Pointer sensitivity**, **Scroll speed**, and **Stick deadzone** on the 
 
 Turn on **Auto-show keyboard when a text field is focused** to open a **floating panel** when the focused UI is a normal text field, search field, or combo box in **any app** (same Accessibility permission as mouse control). **Secure password fields are skipped.** Typed characters are injected with **`CGEvent` Unicode key events**, like a hardware keyboard.
 
-You can always press **L3** (left stick click) to toggle the panel. The panel is a **non-activating** window so it stays out of the way of the app you are typing into.
+When enabled, the panel opens automatically as you focus a text-capable field. Use **Toggle virtual keyboard** in the Control tab to open or close it manually. The panel is a **non-activating** window so it stays out of the way of the app you are typing into.
 
 ## Bluetooth and wireless discovery
 

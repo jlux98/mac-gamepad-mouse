@@ -6,7 +6,7 @@ import GameController
 /// 60 Hz poll: maps extended gamepad → mouse injector (and D-pad arrows when the OSK is closed).
 final class InputEngine: ObservableObject {
 
-    /// When mouse control runs its main timer, keyboard manager folds L3 + focus polling into this loop (avoids a second 30 Hz timer on the main RunLoop).
+    /// When mouse control runs its main timer, keyboard manager folds focus polling into this loop (avoids a second 30 Hz timer on the main RunLoop).
     weak var mergePollCoordinator: GlobalKeyboardManager?
 
     @Published var isEnabled = false
@@ -102,7 +102,7 @@ final class InputEngine: ObservableObject {
 
         mergedPollFrameIndex += 1
         let padEarly = controllerService.selectedController?.extendedGamepad
-        mergePollCoordinator?.onInputEngineTimerTickFromMainRunLoop(frameIndex: mergedPollFrameIndex, extendedGamepad: padEarly)
+        mergePollCoordinator?.onInputEngineTimerTickFromMainRunLoop(frameIndex: mergedPollFrameIndex)
 
         guard let pad = padEarly else {
             setLastTickSummaryIfChanged("No extended gamepad")
@@ -149,19 +149,19 @@ final class InputEngine: ObservableObject {
 
         if !osk {
             handleDpadArrows(dpad: pad.dpad, now: now)
-            updateButton(pad.buttonA, wasDown: &leftDown, down: mouse.leftMouseDown, up: mouse.leftMouseUp)
-            updateButton(pad.buttonB, wasDown: &rightDown, down: mouse.rightMouseDown, up: mouse.rightMouseUp)
-            updateButton(pad.buttonX, wasDown: &otherDown, down: mouse.otherMouseDown, up: mouse.otherMouseUp)
-        } else {
-            if leftDown { mouse.leftMouseUp(); leftDown = false }
-            if rightDown { mouse.rightMouseUp(); rightDown = false }
-            if otherDown { mouse.otherMouseUp(); otherDown = false }
         }
+
+        let leftClickPressed = pad.leftThumbstickButton?.isPressed == true || (!osk && pad.buttonA.isPressed)
+        let rightClickPressed = pad.rightThumbstickButton?.isPressed == true || (!osk && pad.buttonB.isPressed)
+        let middleClickPressed = !osk && pad.buttonX.isPressed
+        updateButton(leftClickPressed, wasDown: &leftDown, down: mouse.leftMouseDown, up: mouse.leftMouseUp)
+        updateButton(rightClickPressed, wasDown: &rightDown, down: mouse.rightMouseDown, up: mouse.rightMouseUp)
+        updateButton(middleClickPressed, wasDown: &otherDown, down: mouse.otherMouseDown, up: mouse.otherMouseUp)
 
         var parts: [String] = []
         if dx != 0 || dy != 0 { parts.append("move") }
         if svx != 0 || svy != 0 { parts.append("scroll") }
-        if !osk, pad.buttonA.isPressed || pad.buttonB.isPressed || pad.buttonX.isPressed {
+        if leftClickPressed || rightClickPressed || middleClickPressed {
             parts.append("buttons")
         }
         if !osk, dpadUp || dpadDown || dpadLeft || dpadRight { parts.append("dpad") }
@@ -216,12 +216,11 @@ final class InputEngine: ObservableObject {
     }
 
     private func updateButton(
-        _ button: GCControllerButtonInput,
+        _ pressed: Bool,
         wasDown: inout Bool,
         down: () -> Void,
         up: () -> Void
     ) {
-        let pressed = button.isPressed
         if pressed && !wasDown { down() }
         if !pressed && wasDown { up() }
         wasDown = pressed

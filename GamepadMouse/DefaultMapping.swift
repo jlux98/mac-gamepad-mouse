@@ -40,7 +40,7 @@ enum DefaultMapping {
     ) -> (CGFloat, CGFloat) {
         let (sx, sy) = stickAfterDeadzone(x: rightX, y: rightY, deadzone: deadzone)
         guard sx != 0 || sy != 0 else { return (0, 0) }
-        // Pull stick toward user (positive raw Y) → scroll down (negative content direction is typical).
-        return (sx * scrollSpeed, -sy * scrollSpeed)
+        // Pull stick toward user (positive raw Y) → scroll up.
+        return (sx * scrollSpeed, sy * scrollSpeed)
     }
 }

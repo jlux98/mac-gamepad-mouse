@@ -112,7 +112,7 @@ final class OnScreenKeyboardViewModel: ObservableObject {
     @Published var capsLock = false
     @Published var shiftSticky = false
     @Published var echoedTail: String = ""
-    @Published var hint = "L3 (stick click): toggle panel · D-pad: move · A: type · B: ⌫ hold · X: space · Y: return · LB: shift · RB: layer"
+    @Published var hint = "D-pad: move · A: type · B: ⌫ hold · X: space · Y: return · LB: shift · RB: layer"
 
     private weak var controllerService: ControllerService?
     private var keyboardInjector: KeyboardInjector?

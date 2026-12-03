@@ -171,10 +171,16 @@ struct ContentView: View {
             Toggle("Auto-show keyboard when a text field is focused", isOn: $keyboardManager.autoShowOnTextFocus)
                 .disabled(!accessibilityTrusted)
 
-            Text("Press L3 (left stick click) anytime to show or hide the floating keyboard.")
+            Text("When enabled, the floating keyboard opens automatically when a text field is focused.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                keyboardManager.togglePanel()
+            } label: {
+                Label("Toggle virtual keyboard", systemImage: "keyboard")
+            }
 
             if showDebugInfo {
                 Text(
@@ -248,7 +254,8 @@ struct ContentView: View {
             sectionTitle("Controls")
             VStack(alignment: .leading, spacing: 10) {
                 mappingRow("Left stick", "Move pointer")
-                mappingRow("L3 (stick click)", "Toggle virtual keyboard")
+                mappingRow("L3 (left stick click)", "Left click")
+                mappingRow("R3 (right stick click)", "Right click")
                 mappingRow("Right stick", "Scroll")
                 mappingRow("A", "Left click")
                 mappingRow("B", "Right click")
