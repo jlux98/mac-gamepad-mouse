@@ -11,6 +11,7 @@ final class InputEngine: ObservableObject {
 
     @Published var isEnabled = false
     @Published var pointerSensitivity: Double = 1200
+    @Published private(set) var pointerBoostMultiplier: Double = 2.0
     @Published var scrollSpeed: Double = 35
     @Published var deadzone: Double = 0.12
 
@@ -54,6 +55,11 @@ final class InputEngine: ObservableObject {
         if !AccessibilityGate.isTrusted {
             isEnabled = false
         }
+    }
+
+    func setPointerBoostMultiplier(_ multiplier: Double) {
+        guard multiplier.isFinite, multiplier > 0 else { return }
+        pointerBoostMultiplier = multiplier
     }
 
     func startStopTimerIfNeeded() {
@@ -124,11 +130,12 @@ final class InputEngine: ObservableObject {
         let ry = CGFloat(pad.rightThumbstick.yAxis.value)
 
         let dz = CGFloat(deadzone)
+        let sensitivityMultiplier = pad.buttonY.isPressed ? pointerBoostMultiplier : 1
         let (dx, dy) = DefaultMapping.pointerDelta(
             leftX: lx,
             leftY: ly,
             deadzone: dz,
-            sensitivityPointsPerSecond: pointerSensitivity,
+            sensitivityPointsPerSecond: pointerSensitivity * sensitivityMultiplier,
             deltaTime: dt
         )
         if dx != 0 || dy != 0 {

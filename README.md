@@ -96,17 +96,18 @@ The pre-built app in **`dist/`** is built the same way as a local Release but us
 
 Apple maps both families to the same **extended gamepad** layout: **A** is the south face button (A on Xbox, Cross on PlayStation), **B** east, **X** west, **Y** north.
 
-| Input            | Action                     |
-| ---------------- | -------------------------- |
-| Left stick       | Move pointer               |
-| Right stick      | Scroll (vertical inverted) |
-| L3 (stick click) | Left click                 |
-| R3 (stick click) | Right click                |
-| A                | Left click                 |
-| B                | Right click                |
-| X                | Middle click               |
+| Input            | Action                            |
+| ---------------- | --------------------------------- |
+| Left stick       | Move pointer                      |
+| Right stick      | Scroll (vertical inverted)        |
+| L3 (stick click) | Left click                        |
+| R3 (stick click) | Right click                       |
+| A                | Left click                        |
+| B                | Right click                       |
+| X                | Middle click                      |
+| Y                | Hold to boost pointer sensitivity |
 
-Adjust **Pointer sensitivity**, **Scroll speed**, and **Stick deadzone** on the Control tab.
+Adjust **Pointer sensitivity**, **Pointer boost multiplier**, **Scroll speed**, and **Stick deadzone** on the Control tab. Hold **Y** to multiply pointer sensitivity by the boost value; Y still types Return while the virtual keyboard is open.
 
 ### Virtual keyboard (Chrome, other apps)
 

@@ -210,6 +210,27 @@ struct ContentView: View {
                 step: 50
             )
 
+            HStack {
+                Text("Pointer boost multiplier")
+                    .font(.subheadline)
+                Spacer()
+                TextField(
+                    "2.0",
+                    value: Binding(
+                        get: { inputEngine.pointerBoostMultiplier },
+                        set: { inputEngine.setPointerBoostMultiplier($0) }
+                    ),
+                    format: .number
+                )
+                .multilineTextAlignment(.trailing)
+                .frame(width: 100)
+                .accessibilityLabel("Pointer boost multiplier")
+            }
+
+            Text("Hold Y to multiply pointer sensitivity by this amount.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             sliderBlock(
                 title: "Scroll speed",
                 valueLabel: "\(Int(inputEngine.scrollSpeed))",
@@ -260,6 +281,7 @@ struct ContentView: View {
                 mappingRow("A", "Left click")
                 mappingRow("B", "Right click")
                 mappingRow("X", "Middle click")
+                mappingRow("Y", "Hold to boost pointer")
             }
             Text("Layout matches Apple’s extended gamepad profile (Xbox / PlayStation).")
                 .font(.caption)
