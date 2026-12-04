@@ -13,6 +13,8 @@ enum ControllerAction: String, CaseIterable {
     case arrowDown = "Arrow down"
     case arrowLeft = "Arrow left"
     case arrowRight = "Arrow right"
+    case toggleLeftStick = "Toggle left stick"
+    case toggleRightStick = "Toggle right stick"
 }
 
 enum ControllerButton: String, CaseIterable {
@@ -88,6 +90,9 @@ final class InputEngine: ObservableObject {
     private let dpadRepeatInterval: TimeInterval = 0.08
 
     private var mergedPollFrameIndex = 0
+
+    /// Tracks which stick actions are currently toggled (swapped from their mapping).
+    private var toggledSticks: Set<ControllerStick> = []
 
     init(controllerService: ControllerService, mouse: MouseInjector, keyboard: KeyboardInjector, uiState: GamepadUIState) {
         self.controllerService = controllerService
@@ -211,6 +216,10 @@ final class InputEngine: ObservableObject {
             guard !osk || !button.reservedByKeyboard || action == .pointerBoost else { return nil }
             return action
         })
+
+        // Handle stick toggle actions.
+        updateToggledSticks(activeActions: activeActions)
+
         let dz = CGFloat(deadzone)
         let sensitivityMultiplier = activeActions.contains(.pointerBoost) ? pointerBoostMultiplier : 1
         var moved = false
@@ -218,7 +227,11 @@ final class InputEngine: ObservableObject {
         for (stick, input) in [(ControllerStick.left, pad.leftThumbstick), (.right, pad.rightThumbstick)] {
             let x = CGFloat(input.xAxis.value)
             let y = CGFloat(input.yAxis.value)
-            switch stickMappings[stick] ?? stick.defaultAction {
+
+            // Determine the effective action for this stick (considering toggles).
+            let effectiveAction = getEffectiveStickAction(for: stick)
+
+            switch effectiveAction {
             case .pointer:
                 let (dx, dy) = DefaultMapping.pointerDelta(leftX: x, leftY: y, deadzone: dz, sensitivityPointsPerSecond: pointerSensitivity * sensitivityMultiplier, deltaTime: dt)
                 if dx != 0 || dy != 0 { mouse.movePointer(deltaX: dx, deltaY: dy); moved = true }
@@ -288,5 +301,31 @@ final class InputEngine: ObservableObject {
         if leftDown { mouse.leftMouseUp(); leftDown = false }
         if rightDown { mouse.rightMouseUp(); rightDown = false }
         if otherDown { mouse.otherMouseUp(); otherDown = false }
+    }
+
+    /// Updates which sticks are currently toggled based on active toggle actions.
+    private func updateToggledSticks(activeActions: Set<ControllerAction>) {
+        var newToggledSticks: Set<ControllerStick> = []
+        if activeActions.contains(.toggleLeftStick) {
+            newToggledSticks.insert(.left)
+        }
+        if activeActions.contains(.toggleRightStick) {
+            newToggledSticks.insert(.right)
+        }
+        toggledSticks = newToggledSticks
+    }
+
+    /// Returns the effective stick action, accounting for toggles.
+    private func getEffectiveStickAction(for stick: ControllerStick) -> StickAction {
+        let baseAction = stickMappings[stick] ?? stick.defaultAction
+
+        guard toggledSticks.contains(stick) else { return baseAction }
+
+        // Toggle between pointer and scroll; none stays none.
+        switch baseAction {
+        case .pointer: return .scroll
+        case .scroll: return .pointer
+        case .none: return .none
+        }
     }
 }
