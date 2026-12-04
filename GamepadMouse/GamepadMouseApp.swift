@@ -65,6 +65,7 @@ struct GamepadMouseApp: App {
     @StateObject private var gamepadUIState: GamepadUIState
     @StateObject private var keyboardManager: GlobalKeyboardManager
     @StateObject private var inputEngine: InputEngine
+    @StateObject private var configurationManager: ConfigurationManager
 
     init() {
         let cs = ControllerService()
@@ -74,10 +75,13 @@ struct GamepadMouseApp: App {
         let km = GlobalKeyboardManager(controllerService: cs, gamepadUIState: ui, keyboardInjector: keys)
         let ie = InputEngine(controllerService: cs, mouse: mouse, keyboard: keys, uiState: ui)
         km.attachMergedPolling(for: ie)
+        let configuration = ConfigurationManager(inputEngine: ie, keyboardManager: km)
+        configuration.loadSaved()
         _controllerService = StateObject(wrappedValue: cs)
         _gamepadUIState = StateObject(wrappedValue: ui)
         _keyboardManager = StateObject(wrappedValue: km)
         _inputEngine = StateObject(wrappedValue: ie)
+        _configurationManager = StateObject(wrappedValue: configuration)
     }
 
     var body: some Scene {
@@ -87,6 +91,7 @@ struct GamepadMouseApp: App {
                 .environmentObject(inputEngine)
                 .environmentObject(gamepadUIState)
                 .environmentObject(keyboardManager)
+                .environmentObject(configurationManager)
                 .background(MainSwiftUIWindowHook())
         }
     }

@@ -6,6 +6,7 @@ struct ContentView: View {
     @EnvironmentObject private var inputEngine: InputEngine
     @EnvironmentObject private var gamepadUIState: GamepadUIState
     @EnvironmentObject private var keyboardManager: GlobalKeyboardManager
+    @EnvironmentObject private var configurationManager: ConfigurationManager
     @AppStorage("showDebugInfo") private var showDebugInfo = false
     @State private var accessibilityTrusted = AccessibilityGate.isTrusted
 
@@ -19,6 +20,14 @@ struct ContentView: View {
                 .tabItem { Label("Test", systemImage: "cursorarrow.click") }
         }
         .frame(minWidth: 520, minHeight: 560)
+        .alert("Configuration error", isPresented: Binding(
+            get: { configurationManager.errorMessage != nil },
+            set: { if !$0 { configurationManager.errorMessage = nil } }
+        )) {
+            Button("OK") { configurationManager.errorMessage = nil }
+        } message: {
+            Text(configurationManager.errorMessage ?? "")
+        }
         .onAppear {
             controllerService.refreshControllers()
             controllerService.startWirelessDiscovery()
@@ -168,8 +177,9 @@ struct ContentView: View {
     private var virtualKeyboardBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("Virtual keyboard")
+            Toggle("Enable virtual keyboard", isOn: $keyboardManager.isEnabled)
             Toggle("Auto-show keyboard when a text field is focused", isOn: $keyboardManager.autoShowOnTextFocus)
-                .disabled(!accessibilityTrusted)
+                .disabled(!keyboardManager.isEnabled || !accessibilityTrusted)
 
             Text("When enabled, the floating keyboard opens automatically when a text field is focused.")
                 .font(.caption)
@@ -181,6 +191,7 @@ struct ContentView: View {
             } label: {
                 Label("Toggle virtual keyboard", systemImage: "keyboard")
             }
+            .disabled(!keyboardManager.isEnabled)
 
             if showDebugInfo {
                 Text(
@@ -227,7 +238,7 @@ struct ContentView: View {
                 .accessibilityLabel("Pointer boost multiplier")
             }
 
-            Text("Hold Y to multiply pointer sensitivity by this amount.")
+            Text("Hold a button assigned to Pointer boost to multiply pointer sensitivity by this amount.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -258,8 +269,8 @@ struct ContentView: View {
                 .padding(.top, 4)
 
                 Text(
-                    "Left stick moves the pointer; right stick scrolls. "
-                        + "A = left click, B = right, X = middle (Cross on PlayStation). Double-click: A twice."
+                    "Controller actions can be changed in Controls. "
+                        + "Double-click by pressing the assigned left-click button twice."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -274,16 +285,28 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("Controls")
             VStack(alignment: .leading, spacing: 10) {
-                mappingRow("Left stick", "Move pointer")
-                mappingRow("L3 (left stick click)", "Left click")
-                mappingRow("R3 (right stick click)", "Right click")
-                mappingRow("Right stick", "Scroll")
-                mappingRow("A", "Left click")
-                mappingRow("B", "Right click")
-                mappingRow("X", "Middle click")
-                mappingRow("Y", "Hold to boost pointer")
+                ForEach(ControllerStick.allCases, id: \.self) { stick in
+                    Picker(stick.rawValue, selection: Binding(
+                        get: { inputEngine.stickMappings[stick] ?? stick.defaultAction },
+                        set: { inputEngine.setAction($0, for: stick) }
+                    )) {
+                        ForEach(StickAction.allCases, id: \.self) { action in
+                            Text(action.rawValue).tag(action)
+                        }
+                    }
+                }
+                ForEach(ControllerButton.allCases, id: \.self) { button in
+                    Picker(button.rawValue, selection: Binding(
+                        get: { inputEngine.buttonMappings[button] ?? button.defaultAction },
+                        set: { inputEngine.setAction($0, for: button) }
+                    )) {
+                        ForEach(ControllerAction.allCases, id: \.self) { action in
+                            Text(action.rawValue).tag(action)
+                        }
+                    }
+                }
             }
-            Text("Layout matches Apple’s extended gamepad profile (Xbox / PlayStation).")
+            Text("The virtual keyboard uses its own controls while open. Pointer boost remains available.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -295,6 +318,10 @@ struct ContentView: View {
     private var advancedBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("Advanced")
+            HStack {
+                Button("Save configuration...") { configurationManager.chooseAndSave() }
+                Button("Load configuration...") { configurationManager.chooseAndLoad() }
+            }
             Toggle("Show debug info", isOn: $showDebugInfo)
             Text(
                 showDebugInfo
@@ -333,18 +360,6 @@ struct ContentView: View {
             }
             Slider(value: value, in: range, step: step)
         }
-    }
-
-    private func mappingRow(_ control: String, _ action: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(control)
-                .frame(minWidth: 120, alignment: .leading)
-            Spacer(minLength: 8)
-            Text(action)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
-        }
-        .font(.subheadline)
     }
 
 }

@@ -20,6 +20,8 @@
 		A1000000000000000000000D /* OnScreenKeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* OnScreenKeyboardView.swift */; };
 		A1000000000000000000000E /* SyntheticInputActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000F /* SyntheticInputActivity.swift */; };
 		A1000000000000000000000F /* GlobalKeyboardManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000010 /* GlobalKeyboardManager.swift */; };
+		A10000000000000000000010 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* Configuration.swift */; };
+		A10000000000000000000011 /* Yams in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* Yams */; };
 		A10000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* Assets.xcassets */; };
 		A1000000000000000000000A /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* GameController.framework */; };
 /* End PBXBuildFile section */
@@ -38,6 +40,7 @@
 		B1000000000000000000000E /* OnScreenKeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnScreenKeyboardView.swift; sourceTree = "<group>"; };
 		B1000000000000000000000F /* SyntheticInputActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticInputActivity.swift; sourceTree = "<group>"; };
 		B10000000000000000000010 /* GlobalKeyboardManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalKeyboardManager.swift; sourceTree = "<group>"; };
+		B10000000000000000000011 /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
 		B10000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B1000000000000000000000B /* GamepadMouse.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GamepadMouse.entitlements; sourceTree = "<group>"; };
@@ -51,6 +54,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000A /* GameController.framework in Frameworks */,
+				A10000000000000000000011 /* Yams in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,6 +86,7 @@
 				B1000000000000000000000E /* OnScreenKeyboardView.swift */,
 				B1000000000000000000000F /* SyntheticInputActivity.swift */,
 				B10000000000000000000010 /* GlobalKeyboardManager.swift */,
+				B10000000000000000000011 /* Configuration.swift */,
 				B10000000000000000000009 /* Assets.xcassets */,
 				B1000000000000000000000A /* Info.plist */,
 				B1000000000000000000000B /* GamepadMouse.entitlements */,
@@ -121,6 +126,9 @@
 			dependencies = (
 			);
 			name = GamepadMouse;
+			packageProductDependencies = (
+				A20000000000000000000002 /* Yams */,
+			);
 			productName = GamepadMouse;
 			productReference = C10000000000000000000001 /* GamepadMouse.app */;
 			productType = "com.apple.product-type.application";
@@ -149,6 +157,9 @@
 				Base,
 			);
 			mainGroup = E10000000000000000000001;
+			packageReferences = (
+				A20000000000000000000001 /* XCRemoteSwiftPackageReference "Yams" */,
+			);
 			productRefGroup = E10000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -187,6 +198,7 @@
 				A1000000000000000000000D /* OnScreenKeyboardView.swift in Sources */,
 				A1000000000000000000000E /* SyntheticInputActivity.swift in Sources */,
 				A1000000000000000000000F /* GlobalKeyboardManager.swift in Sources */,
+				A10000000000000000000010 /* Configuration.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -387,6 +399,22 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A20000000000000000000001 /* XCRemoteSwiftPackageReference "Yams" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jpsim/Yams.git";
+			requirement = { kind = upToNextMajorVersion; minimumVersion = 5.1.3; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A20000000000000000000002 /* Yams */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "Yams" */;
+			productName = Yams;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = P10000000000000000000001 /* Project object */;
 }

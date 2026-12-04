@@ -106,12 +106,17 @@ Apple maps both families to the same **extended gamepad** layout: **A** is the s
 | B                | Right click                       |
 | X                | Middle click                      |
 | Y                | Hold to boost pointer sensitivity |
+| D-pad            | Arrow keys                        |
 
-Adjust **Pointer sensitivity**, **Pointer boost multiplier**, **Scroll speed**, and **Stick deadzone** on the Control tab. Hold **Y** to multiply pointer sensitivity by the boost value; Y still types Return while the virtual keyboard is open.
+Choose actions for each stick, stick click, face button, shoulder, trigger, and D-pad direction in **Controls** on the Control tab. Sticks can move the pointer, scroll, or be disabled; buttons can be assigned mouse clicks, pointer boost, arrow keys, or no action. Mappings are saved between launches. Adjust **Pointer sensitivity**, **Pointer boost multiplier**, **Scroll speed**, and **Stick deadzone** on the same tab.
+
+Use **Save configuration** under **Advanced** to write the current tuning, mappings, keyboard settings, and debug preference to a YAML file. The app reloads the last saved or loaded file on startup; use **Load configuration** to switch files. Save again after changing settings to update the file. If it cannot be read or contains invalid settings, the app reports an error and leaves the current settings unchanged. Mouse control always starts disabled.
+
+While the virtual keyboard is open, its D-pad, face button, and shoulder controls take precedence over their configured actions, except pointer boost remains active. Stick clicks and triggers continue to use their configured actions.
 
 ### Virtual keyboard (Chrome, other apps)
 
-Turn on **Auto-show keyboard when a text field is focused** to open a **floating panel** when the focused UI is a normal text field, search field, or combo box in **any app** (same Accessibility permission as mouse control). **Secure password fields are skipped.** Typed characters are injected with **`CGEvent` Unicode key events**, like a hardware keyboard.
+The virtual keyboard is disabled by default. Turn on **Enable virtual keyboard**, then enable **Auto-show keyboard when a text field is focused** to open a **floating panel** when the focused UI is a normal text field, search field, or combo box in **any app** (same Accessibility permission as mouse control). **Secure password fields are skipped.** Typed characters are injected with **`CGEvent` Unicode key events**, like a hardware keyboard.
 
 When enabled, the panel opens automatically as you focus a text-capable field. Use **Toggle virtual keyboard** in the Control tab to open or close it manually. The panel is a **non-activating** window so it stays out of the way of the app you are typing into.
 

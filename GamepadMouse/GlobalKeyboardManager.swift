@@ -69,6 +69,20 @@ final class GlobalKeyboardManager: ObservableObject {
 
     @Published var isPanelVisible = false
     @Published var autoShowOnTextFocus = true
+    @Published var isEnabled = false {
+        didSet {
+            if isEnabled {
+                if !inputEngineTimerActive { startAuxiliaryPolling() }
+            } else {
+                auxTimer?.invalidate()
+                auxTimer = nil
+                hidePanel(userInitiated: false)
+                lastSawTextCapableFocus = false
+                suppressAutoReopenUntilTextBlur = false
+                focusPollCounter = 0
+            }
+        }
+    }
 
     let keyboardInjector: KeyboardInjector
 
@@ -79,6 +93,7 @@ final class GlobalKeyboardManager: ObservableObject {
     private var hostingController: NSHostingController<AnyView>?
     private var panelCloseForwarder: KeyboardPanelCloseForwarder?
     private var auxTimer: Timer?
+    private var inputEngineTimerActive = false
 
     private var focusPollCounter = 0
     private var lastSawTextCapableFocus = false
@@ -91,7 +106,6 @@ final class GlobalKeyboardManager: ObservableObject {
         self.controllerService = controllerService
         self.gamepadUIState = gamepadUIState
         self.keyboardInjector = keyboardInjector
-        startAuxiliaryPolling()
     }
 
     /// Call once from `GamepadMouseApp` so when mouse control is on we share one 60 Hz timer instead of also running a 30 Hz aux timer.
@@ -112,6 +126,7 @@ final class GlobalKeyboardManager: ObservableObject {
     }
 
     func showPanel(autoTriggered: Bool) {
+        guard isEnabled else { return }
         if !autoTriggered {
             suppressAutoReopenUntilTextBlur = false
         }
@@ -170,20 +185,22 @@ final class GlobalKeyboardManager: ObservableObject {
 
     /// Stops the 30 Hz timer while `InputEngine` owns a 60 Hz timer (same main-thread work, half as many wakeups).
     func inputEngineMainTimerStarted() {
+        inputEngineTimerActive = true
         auxTimer?.invalidate()
         auxTimer = nil
     }
 
     /// Restarts aux polling when mouse control turns off (auto-show still needed).
     func inputEngineMainTimerStopped() {
-        startAuxiliaryPolling()
+        inputEngineTimerActive = false
+        if isEnabled { startAuxiliaryPolling() }
     }
 
     /// Folded into `InputEngine`’s 60 Hz tick: Accessibility focus poll ~5 Hz (every 12 frames).
     func onInputEngineTimerTick(frameIndex: Int) {
         guard AccessibilityGate.isTrusted else { return }
 
-        guard autoShowOnTextFocus else { return }
+        guard isEnabled, autoShowOnTextFocus else { return }
         guard frameIndex % 12 == 0 else { return }
         performAutoShowFocusPoll()
     }
@@ -210,7 +227,7 @@ final class GlobalKeyboardManager: ObservableObject {
     private func auxTick() {
         guard AccessibilityGate.isTrusted else { return }
 
-        guard autoShowOnTextFocus else { return }
+        guard isEnabled, autoShowOnTextFocus else { return }
 
         focusPollCounter += 1
         guard focusPollCounter >= 6 else { return }

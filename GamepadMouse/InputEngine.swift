@@ -3,6 +3,58 @@ import Combine
 import Foundation
 import GameController
 
+enum ControllerAction: String, CaseIterable {
+    case none = "None"
+    case leftClick = "Left click"
+    case rightClick = "Right click"
+    case middleClick = "Middle click"
+    case pointerBoost = "Pointer boost"
+    case arrowUp = "Arrow up"
+    case arrowDown = "Arrow down"
+    case arrowLeft = "Arrow left"
+    case arrowRight = "Arrow right"
+}
+
+enum ControllerButton: String, CaseIterable {
+    case a = "A", b = "B", x = "X", y = "Y"
+    case leftStick = "L3 (left stick click)", rightStick = "R3 (right stick click)"
+    case leftShoulder = "Left shoulder", rightShoulder = "Right shoulder"
+    case leftTrigger = "Left trigger", rightTrigger = "Right trigger"
+    case dpadUp = "D-pad up", dpadDown = "D-pad down", dpadLeft = "D-pad left", dpadRight = "D-pad right"
+
+    var defaultAction: ControllerAction {
+        switch self {
+        case .a, .leftStick: return .leftClick
+        case .b, .rightStick: return .rightClick
+        case .x: return .middleClick
+        case .y: return .pointerBoost
+        case .dpadUp: return .arrowUp
+        case .dpadDown: return .arrowDown
+        case .dpadLeft: return .arrowLeft
+        case .dpadRight: return .arrowRight
+        default: return .none
+        }
+    }
+
+    var reservedByKeyboard: Bool {
+        switch self {
+        case .a, .b, .x, .y, .leftShoulder, .rightShoulder, .dpadUp, .dpadDown, .dpadLeft, .dpadRight:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+enum StickAction: String, CaseIterable {
+    case none = "None", pointer = "Move pointer", scroll = "Scroll"
+}
+
+enum ControllerStick: String, CaseIterable {
+    case left = "Left stick", right = "Right stick"
+    var defaultAction: StickAction { self == .left ? .pointer : .scroll }
+}
+
 /// 60 Hz poll: maps extended gamepad → mouse injector (and D-pad arrows when the OSK is closed).
 final class InputEngine: ObservableObject {
 
@@ -14,6 +66,8 @@ final class InputEngine: ObservableObject {
     @Published private(set) var pointerBoostMultiplier: Double = 2.0
     @Published var scrollSpeed: Double = 35
     @Published var deadzone: Double = 0.12
+    @Published private(set) var buttonMappings: [ControllerButton: ControllerAction] = [:]
+    @Published private(set) var stickMappings: [ControllerStick: StickAction] = [:]
 
     @Published private(set) var lastTickSummary: String = ""
 
@@ -29,11 +83,7 @@ final class InputEngine: ObservableObject {
     private var lastTickTime: Date?
 
     private let dpadThreshold: Float = 0.45
-    private var dpadUp = false
-    private var dpadDown = false
-    private var dpadLeft = false
-    private var dpadRight = false
-    private var dpadRepeatDeadline: [String: Date] = [:]
+    private var arrowRepeatDeadline: [ControllerAction: Date] = [:]
     private let dpadRepeatInitial: TimeInterval = 0.35
     private let dpadRepeatInterval: TimeInterval = 0.08
 
@@ -44,6 +94,24 @@ final class InputEngine: ObservableObject {
         self.mouse = mouse
         self.keyboard = keyboard
         self.uiState = uiState
+        let savedButtons = UserDefaults.standard.dictionary(forKey: "buttonMappings") as? [String: String] ?? [:]
+        let savedSticks = UserDefaults.standard.dictionary(forKey: "stickMappings") as? [String: String] ?? [:]
+        for button in ControllerButton.allCases {
+            buttonMappings[button] = savedButtons[button.rawValue].flatMap(ControllerAction.init(rawValue:)) ?? button.defaultAction
+        }
+        for stick in ControllerStick.allCases {
+            stickMappings[stick] = savedSticks[stick.rawValue].flatMap(StickAction.init(rawValue:)) ?? stick.defaultAction
+        }
+    }
+
+    func setAction(_ action: ControllerAction, for button: ControllerButton) {
+        buttonMappings[button] = action
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: buttonMappings.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: "buttonMappings")
+    }
+
+    func setAction(_ action: StickAction, for stick: ControllerStick) {
+        stickMappings[stick] = action
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: stickMappings.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: "stickMappings")
     }
 
     deinit {
@@ -68,7 +136,7 @@ final class InputEngine: ObservableObject {
         guard isEnabled, AccessibilityGate.isTrusted else {
             releaseAllButtons()
             lastTickTime = nil
-            dpadRepeatDeadline.removeAll()
+            arrowRepeatDeadline.removeAll()
             mergePollCoordinator?.inputEngineMainTimerStoppedFromMainRunLoop()
             return
         }
@@ -87,7 +155,7 @@ final class InputEngine: ObservableObject {
         timer = nil
         releaseAllButtons()
         lastTickTime = nil
-        dpadRepeatDeadline.removeAll()
+        arrowRepeatDeadline.removeAll()
         mergePollCoordinator?.inputEngineMainTimerStoppedFromMainRunLoop()
     }
 
@@ -111,6 +179,9 @@ final class InputEngine: ObservableObject {
         mergePollCoordinator?.onInputEngineTimerTickFromMainRunLoop(frameIndex: mergedPollFrameIndex)
 
         guard let pad = padEarly else {
+            releaseAllButtons()
+            arrowRepeatDeadline.removeAll()
+            lastTickTime = nil
             setLastTickSummaryIfChanged("No extended gamepad")
             return
         }
@@ -124,54 +195,57 @@ final class InputEngine: ObservableObject {
         }
         lastTickTime = now
 
-        let lx = CGFloat(pad.leftThumbstick.xAxis.value)
-        let ly = CGFloat(pad.leftThumbstick.yAxis.value)
-        let rx = CGFloat(pad.rightThumbstick.xAxis.value)
-        let ry = CGFloat(pad.rightThumbstick.yAxis.value)
-
-        let dz = CGFloat(deadzone)
-        let sensitivityMultiplier = pad.buttonY.isPressed ? pointerBoostMultiplier : 1
-        let (dx, dy) = DefaultMapping.pointerDelta(
-            leftX: lx,
-            leftY: ly,
-            deadzone: dz,
-            sensitivityPointsPerSecond: pointerSensitivity * sensitivityMultiplier,
-            deltaTime: dt
-        )
-        if dx != 0 || dy != 0 {
-            mouse.movePointer(deltaX: dx, deltaY: dy)
-        }
-
-        let (svx, svy) = DefaultMapping.scrollDelta(
-            rightX: rx,
-            rightY: ry,
-            deadzone: dz,
-            scrollSpeed: CGFloat(scrollSpeed)
-        )
-        if svx != 0 || svy != 0 {
-            mouse.scrollPixels(deltaY: svy, deltaX: svx)
-        }
-
         let osk = uiState.onScreenKeyboardVisible
-
-        if !osk {
-            handleDpadArrows(dpad: pad.dpad, now: now)
+        let pressed: [ControllerButton: Bool] = [
+            .a: pad.buttonA.isPressed, .b: pad.buttonB.isPressed,
+            .x: pad.buttonX.isPressed, .y: pad.buttonY.isPressed,
+            .leftStick: pad.leftThumbstickButton?.isPressed == true,
+            .rightStick: pad.rightThumbstickButton?.isPressed == true,
+            .leftShoulder: pad.leftShoulder.isPressed, .rightShoulder: pad.rightShoulder.isPressed,
+            .leftTrigger: pad.leftTrigger.isPressed, .rightTrigger: pad.rightTrigger.isPressed,
+            .dpadUp: pad.dpad.yAxis.value > dpadThreshold, .dpadDown: pad.dpad.yAxis.value < -dpadThreshold,
+            .dpadLeft: pad.dpad.xAxis.value < -dpadThreshold, .dpadRight: pad.dpad.xAxis.value > dpadThreshold,
+        ]
+        let activeActions = Set(pressed.compactMap { button, isPressed -> ControllerAction? in
+            guard isPressed, let action = buttonMappings[button], action != .none else { return nil }
+            guard !osk || !button.reservedByKeyboard || action == .pointerBoost else { return nil }
+            return action
+        })
+        let dz = CGFloat(deadzone)
+        let sensitivityMultiplier = activeActions.contains(.pointerBoost) ? pointerBoostMultiplier : 1
+        var moved = false
+        var scrolled = false
+        for (stick, input) in [(ControllerStick.left, pad.leftThumbstick), (.right, pad.rightThumbstick)] {
+            let x = CGFloat(input.xAxis.value)
+            let y = CGFloat(input.yAxis.value)
+            switch stickMappings[stick] ?? stick.defaultAction {
+            case .pointer:
+                let (dx, dy) = DefaultMapping.pointerDelta(leftX: x, leftY: y, deadzone: dz, sensitivityPointsPerSecond: pointerSensitivity * sensitivityMultiplier, deltaTime: dt)
+                if dx != 0 || dy != 0 { mouse.movePointer(deltaX: dx, deltaY: dy); moved = true }
+            case .scroll:
+                let (dx, dy) = DefaultMapping.scrollDelta(rightX: x, rightY: y, deadzone: dz, scrollSpeed: CGFloat(scrollSpeed))
+                if dx != 0 || dy != 0 { mouse.scrollPixels(deltaY: dy, deltaX: dx); scrolled = true }
+            case .none: break
+            }
         }
 
-        let leftClickPressed = pad.leftThumbstickButton?.isPressed == true || (!osk && pad.buttonA.isPressed)
-        let rightClickPressed = pad.rightThumbstickButton?.isPressed == true || (!osk && pad.buttonB.isPressed)
-        let middleClickPressed = !osk && pad.buttonX.isPressed
+        let leftClickPressed = activeActions.contains(.leftClick)
+        let rightClickPressed = activeActions.contains(.rightClick)
+        let middleClickPressed = activeActions.contains(.middleClick)
         updateButton(leftClickPressed, wasDown: &leftDown, down: mouse.leftMouseDown, up: mouse.leftMouseUp)
         updateButton(rightClickPressed, wasDown: &rightDown, down: mouse.rightMouseDown, up: mouse.rightMouseUp)
         updateButton(middleClickPressed, wasDown: &otherDown, down: mouse.otherMouseDown, up: mouse.otherMouseUp)
+        for (action, arrow) in [(ControllerAction.arrowUp, KeyboardInjector.Arrow.up), (.arrowDown, .down), (.arrowLeft, .left), (.arrowRight, .right)] {
+            fireArrowIfNeeded(action: action, pressed: activeActions.contains(action), arrow: arrow, now: now)
+        }
 
         var parts: [String] = []
-        if dx != 0 || dy != 0 { parts.append("move") }
-        if svx != 0 || svy != 0 { parts.append("scroll") }
+        if moved { parts.append("move") }
+        if scrolled { parts.append("scroll") }
         if leftClickPressed || rightClickPressed || middleClickPressed {
             parts.append("buttons")
         }
-        if !osk, dpadUp || dpadDown || dpadLeft || dpadRight { parts.append("dpad") }
+        if !arrowRepeatDeadline.isEmpty { parts.append("arrows") }
         setLastTickSummaryIfChanged(parts.isEmpty ? "idle" : parts.joined(separator: ", "))
     }
 
@@ -181,44 +255,21 @@ final class InputEngine: ObservableObject {
         lastTickSummary = newValue
     }
 
-    private func handleDpadArrows(dpad: GCControllerDirectionPad, now: Date) {
-        let up = dpad.yAxis.value > dpadThreshold
-        let down = dpad.yAxis.value < -dpadThreshold
-        let left = dpad.xAxis.value < -dpadThreshold
-        let right = dpad.xAxis.value > dpadThreshold
-
-        fireArrowIfNeeded(id: "u", pressed: up, wasPressed: dpadUp, arrow: .up, now: now)
-        fireArrowIfNeeded(id: "d", pressed: down, wasPressed: dpadDown, arrow: .down, now: now)
-        fireArrowIfNeeded(id: "l", pressed: left, wasPressed: dpadLeft, arrow: .left, now: now)
-        fireArrowIfNeeded(id: "r", pressed: right, wasPressed: dpadRight, arrow: .right, now: now)
-
-        dpadUp = up
-        dpadDown = down
-        dpadLeft = left
-        dpadRight = right
-
-        if !up { dpadRepeatDeadline["u"] = nil }
-        if !down { dpadRepeatDeadline["d"] = nil }
-        if !left { dpadRepeatDeadline["l"] = nil }
-        if !right { dpadRepeatDeadline["r"] = nil }
-    }
-
     private func fireArrowIfNeeded(
-        id: String,
+        action: ControllerAction,
         pressed: Bool,
-        wasPressed: Bool,
         arrow: KeyboardInjector.Arrow,
         now: Date
     ) {
-        guard pressed else { return }
-        if !wasPressed {
+        guard pressed else { arrowRepeatDeadline[action] = nil; return }
+        if arrowRepeatDeadline[action] == nil {
             keyboard.tapArrow(arrow)
-            dpadRepeatDeadline[id] = now.addingTimeInterval(dpadRepeatInitial)
+            arrowRepeatDeadline[action] = now.addingTimeInterval(dpadRepeatInitial)
             return
         }
-        if let deadline = dpadRepeatDeadline[id], now >= deadline {
+        if let deadline = arrowRepeatDeadline[action], now >= deadline {
             keyboard.tapArrow(arrow)
-            dpadRepeatDeadline[id] = now.addingTimeInterval(dpadRepeatInterval)
+            arrowRepeatDeadline[action] = now.addingTimeInterval(dpadRepeatInterval)
         }
     }
 
